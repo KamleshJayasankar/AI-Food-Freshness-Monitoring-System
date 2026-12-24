@@ -1,16 +1,16 @@
-"""EfficientNetB0 inference service for uploaded food images."""
+"""EfficientNetB0 TFLite inference service for uploaded food images."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
-import tensorflow as tf
 from fastapi import UploadFile
 
-from app.services.model_loader import ModelLoadError, get_model
+from app.services.model_loader import ModelLoadError, get_model, inference_lock
 from app.services.preprocessing import ImageValidationError, preprocess_upload
 
 
@@ -41,16 +41,16 @@ class InferenceResult:
 
 
 async def predict_image(image: UploadFile) -> InferenceResult:
-    """Preprocess an upload and return its EfficientNetB0 prediction.
+    """Preprocess an upload and return its EfficientNetB0 TFLite prediction.
 
     Raises:
         ImageValidationError: If the uploaded image is invalid or unsupported.
         InferenceError: If the model is unavailable or inference fails.
     """
-    tensor = await preprocess_upload(image)
+    batch = await preprocess_upload(image)
     try:
         model = get_model()
-        predictions = await asyncio.to_thread(_run_prediction, model, tensor)
+        predictions = await asyncio.to_thread(_run_prediction, model, batch)
         probabilities = _to_probabilities(predictions)
     except ImageValidationError:
         raise
@@ -68,9 +68,14 @@ async def predict_image(image: UploadFile) -> InferenceResult:
     )
 
 
-def _run_prediction(model: tf.keras.Model, tensor: tf.Tensor) -> np.ndarray:
-    """Execute the synchronous Keras prediction call outside the event loop."""
-    return np.asarray(model.predict(tensor, verbose=0))
+def _run_prediction(interpreter: Any, batch: np.ndarray) -> np.ndarray:
+    """Execute the synchronous TFLite interpreter call safely outside the event loop."""
+    with inference_lock:
+        input_details = interpreter.get_input_details()[0]
+        output_details = interpreter.get_output_details()[0]
+        interpreter.set_tensor(input_details["index"], batch.astype(input_details["dtype"]))
+        interpreter.invoke()
+        return np.asarray(interpreter.get_tensor(output_details["index"])).copy()
 
 
 def _to_probabilities(predictions: np.ndarray) -> np.ndarray:

@@ -31,10 +31,10 @@ COPY --from=builder /install /usr/local
 # Copy backend application source code
 COPY backend/ /app/
 
-# Ensure runtime upload directory exists
-RUN mkdir -p /app/app/uploads
+# Ensure runtime upload directory exists and is writable by non-root users (e.g., HF Spaces UID 1000)
+RUN mkdir -p /app/app/uploads && chmod -R 777 /app/app/uploads
 
-# Expose default API port (Cloud Run / Render inject $PORT)
+# Expose default API port (HF Spaces app_port / Cloud Run / Render inject or map port)
 EXPOSE 8000
 
 # Run Alembic migrations (when configured) and start FastAPI via Uvicorn

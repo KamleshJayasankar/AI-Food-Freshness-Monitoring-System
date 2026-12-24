@@ -6,7 +6,6 @@ import warnings
 from io import BytesIO
 
 import numpy as np
-import tensorflow as tf
 from fastapi import UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -23,11 +22,12 @@ class ImageValidationError(ValueError):
     """Raised when an uploaded file is not a safe, supported image."""
 
 
-async def preprocess_upload(image: UploadFile) -> tf.Tensor:
-    """Validate an uploaded image and return an EfficientNetB0-ready batch tensor.
+async def preprocess_upload(image: UploadFile) -> np.ndarray:
+    """Validate an uploaded image and return an EfficientNetB0-ready batch array.
 
-    The returned tensor has shape ``(1, 224, 224, 3)``. EfficientNet's official
-    preprocessing function is used so its expected input scaling is preserved.
+    The returned float32 array has shape ``(1, 224, 224, 3)`` with pixel values
+    in ``[0, 255]``. Keras EfficientNetB0 performs rescaling inside the model
+    graph itself (``efficientnet.preprocess_input`` is an identity function).
     """
     _validate_declared_content_type(image)
 
@@ -43,8 +43,7 @@ async def preprocess_upload(image: UploadFile) -> tf.Tensor:
     rgb_image = _decode_image(payload)
     resized_image = rgb_image.resize(MODEL_INPUT_SIZE, Image.Resampling.LANCZOS)
     image_array = np.asarray(resized_image, dtype=np.float32)
-    batch = tf.expand_dims(tf.convert_to_tensor(image_array), axis=0)
-    return tf.keras.applications.efficientnet.preprocess_input(batch)
+    return np.expand_dims(image_array, axis=0)
 
 
 def _validate_declared_content_type(image: UploadFile) -> None:

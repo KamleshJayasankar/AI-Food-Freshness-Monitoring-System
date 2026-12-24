@@ -17,6 +17,7 @@ os.environ["POSTGRES_USER"] = "test"
 os.environ["POSTGRES_PASSWORD"] = "test"
 os.environ["POSTGRES_DB"] = "test_db"
 os.environ["ENVIRONMENT"] = "test"
+os.environ["MODEL_PATH"] = "app/models/efficientnetb0.tflite"
 
 from app.database.models import Base
 from app.database.postgres import get_db
