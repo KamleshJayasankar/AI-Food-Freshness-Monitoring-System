@@ -58,7 +58,7 @@ def delete(item_id: UUID, user: Annotated[User, Depends(get_current_active_user)
 
 @router.post("/{item_id}/image", response_model=InventoryResponse)
 async def upload_image(item_id: UUID, image: Annotated[UploadFile, File()], user: Annotated[User, Depends(get_current_active_user)], service: Annotated[InventoryService, Depends(get_service)], analyze: bool = True):
-    if image.content_type not in SUPPORTED_CONTENT_TYPES: raise HTTPException(415, "Only JPEG, PNG, and WEBP images are supported")
+    if (image.content_type or "").lower() not in SUPPORTED_CONTENT_TYPES: raise HTTPException(415, "Only JPEG, PNG, and WEBP images are supported")
     try: return await service.attach_image_and_predict(user, item_id, image, analyze)
     except InventoryNotFoundError as exc: raise HTTPException(404, str(exc)) from exc
     except ImageValidationError as exc: raise HTTPException(422, str(exc)) from exc

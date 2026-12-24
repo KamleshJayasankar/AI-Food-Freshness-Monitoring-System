@@ -50,7 +50,6 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgrespassword
           POSTGRES_DB: food_freshness_test
-          MONGODB_URI: mongodb://localhost:27017
         run: |
           cd backend
           PYTHONPATH=. pytest

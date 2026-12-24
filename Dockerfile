@@ -31,8 +31,11 @@ COPY --from=builder /install /usr/local
 # Copy backend application source code
 COPY backend/ /app/
 
-# Expose FastAPI application port
+# Ensure runtime upload directory exists
+RUN mkdir -p /app/app/uploads
+
+# Expose default API port (Cloud Run / Render inject $PORT)
 EXPOSE 8000
 
-# Run FastAPI server via Uvicorn
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run Alembic migrations (when configured) and start FastAPI via Uvicorn
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

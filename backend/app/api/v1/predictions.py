@@ -66,7 +66,7 @@ async def create_prediction(
     db: Annotated[Session, Depends(get_db)],
 ) -> PredictionResponse:
     """Validate an uploaded image and return its AI freshness prediction."""
-    if image.content_type not in SUPPORTED_CONTENT_TYPES:
+    if (image.content_type or "").lower() not in SUPPORTED_CONTENT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Only JPEG, PNG, and WEBP images are supported",

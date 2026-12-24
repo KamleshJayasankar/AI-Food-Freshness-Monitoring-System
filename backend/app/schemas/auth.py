@@ -16,7 +16,6 @@ class RegisterRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
-    role: str = "consumer"
 
 
 
@@ -26,9 +25,7 @@ class LoginRequest(BaseModel):
 
 
 class GoogleLoginRequest(BaseModel):
-    credential: str | None = None
-    email: EmailStr | None = None
-    name: str | None = None
+    credential: str = Field(min_length=1)
 
 
 

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "AI Food Freshness Monitoring API"
     APP_VERSION: str = "1.0.0"
     API_PREFIX: str = "/api/v1"
+    ENVIRONMENT: Literal["development", "test", "production"] = "development"
 
     JWT_SECRET_KEY: str = Field(min_length=32)
     JWT_ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
@@ -34,13 +35,14 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_BYTES: int = Field(default=10 * 1024 * 1024, gt=0)
     SHELF_LIFE_RULES_JSON: str | None = None
 
-    POSTGRES_HOST: str = Field(min_length=1)
+    DATABASE_URL: str | None = None
+    POSTGRES_HOST: str | None = None
     POSTGRES_PORT: int = Field(default=5432, ge=1, le=65_535)
-    POSTGRES_USER: str = Field(min_length=1)
-    POSTGRES_PASSWORD: str = Field(min_length=1)
-    POSTGRES_DB: str = Field(min_length=1)
+    POSTGRES_USER: str | None = None
+    POSTGRES_PASSWORD: str | None = None
+    POSTGRES_DB: str | None = None
 
-    MONGODB_URI: str = Field(min_length=1)
+    MONGODB_URI: str | None = None
     MONGODB_DATABASE: str = Field(default="food_freshness_monitoring", min_length=1)
 
     CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
@@ -74,14 +76,31 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY must be a unique, securely generated secret")
         if "*" in self.CORS_ORIGINS:
             raise ValueError("CORS_ORIGINS cannot contain '*' when credentials are enabled")
+        if not self.DATABASE_URL:
+            missing = [
+                name
+                for name in ("POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
+                if not getattr(self, name)
+            ]
+            if missing:
+                raise ValueError(
+                    f"Set DATABASE_URL or all PostgreSQL variables ({', '.join(missing)})"
+                )
         return self
 
     @property
     def POSTGRES_DSN(self) -> str:
         """Return the SQLAlchemy PostgreSQL connection URL."""
-        username = quote_plus(self.POSTGRES_USER)
-        password = quote_plus(self.POSTGRES_PASSWORD)
-        database = quote_plus(self.POSTGRES_DB)
+        if self.DATABASE_URL:
+            raw = self.DATABASE_URL.strip()
+            if raw.startswith("postgres://"):
+                return "postgresql+psycopg://" + raw[len("postgres://") :]
+            if raw.startswith("postgresql://"):
+                return "postgresql+psycopg://" + raw[len("postgresql://") :]
+            return raw
+        username = quote_plus(self.POSTGRES_USER or "")
+        password = quote_plus(self.POSTGRES_PASSWORD or "")
+        database = quote_plus(self.POSTGRES_DB or "")
         return (
             f"postgresql+psycopg://{username}:{password}@{self.POSTGRES_HOST}:"
             f"{self.POSTGRES_PORT}/{database}"

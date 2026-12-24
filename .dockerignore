@@ -1,0 +1,26 @@
+# Secrets and local environment files
+.env
+**/.env
+*.env.local
+
+# Python virtualenvs and caches
+backend/venv/
+backend/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+
+# Local SQLite database and uploaded files
+backend/app_local.db
+backend/uploads/
+backend/app/uploads/
+
+# Frontend dependencies and build artifacts
+frontend/node_modules/
+frontend/dist/
+
+# Git and OS metadata
+.git/
+.github/
+.DS_Store
+docs/

@@ -9,7 +9,14 @@ from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.security import create_access_token, create_refresh_token, decode_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    create_password_reset_token,
+    create_refresh_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 from app.database.models import User
 from app.repositories.users import UserRepository
 from app.schemas.auth import TokenResponse
@@ -17,6 +24,10 @@ from app.schemas.auth import TokenResponse
 
 class AuthenticationError(ValueError):
     """Raised when credentials or a refresh token cannot be authenticated."""
+
+
+class OAuthDisabledError(RuntimeError):
+    """Raised when Google OAuth sign-in is not configured."""
 
 
 class EmailAlreadyRegisteredError(ValueError):
@@ -28,10 +39,16 @@ class AuthService:
         self._session = session
         self._users = UserRepository(session)
 
-    def register(self, *, name: str, email: str, password: str, role: str = "consumer") -> User:
+    def register(self, *, name: str, email: str, password: str) -> User:
         if self._users.get_by_email(email):
             raise EmailAlreadyRegisteredError("An account already exists for this email address")
-        user = self._users.create(name=name.strip(), email=email, password_hash=hash_password(password), role=role)
+        # Public registration always creates least-privilege consumer accounts.
+        user = self._users.create(
+            name=name.strip(),
+            email=email,
+            password_hash=hash_password(password),
+            role="consumer",
+        )
         self._session.commit()
         self._session.refresh(user)
         return user
@@ -43,41 +60,10 @@ class AuthService:
             raise AuthenticationError("Invalid email or password")
         return self._issue_tokens(user)
 
-    def google_authenticate(self, *, credential: str | None = None, email: str | None = None, name: str | None = None) -> TokenResponse:
-        target_email = email
-        target_name = name or "Google User"
-
-        if credential and not target_email:
-            try:
-                import json, base64
-                parts = credential.split(".")
-                if len(parts) >= 2:
-                    padding = "=" * (4 - len(parts[1]) % 4)
-                    decoded = json.loads(base64.urlsafe_b64decode(parts[1] + padding).decode("utf-8"))
-                    target_email = decoded.get("email")
-                    target_name = decoded.get("name") or target_name
-            except Exception:
-                pass
-
-        if not target_email:
-            raise AuthenticationError("Google authentication failed to resolve a valid email address.")
-
-        user = self._users.get_by_email(target_email)
-        if user is None:
-            random_pwd = f"GOOGLE_AUTH_{uuid4().hex[:12]}!"
-            user = self._users.create(
-                name=target_name.strip(),
-                email=target_email,
-                password_hash=hash_password(random_pwd),
-                role="consumer",
-            )
-            self._session.commit()
-            self._session.refresh(user)
-
-        if not user.is_active:
-            raise AuthenticationError("User account is disabled.")
-
-        return self._issue_tokens(user)
+    def google_authenticate(self, *, credential: str) -> TokenResponse:
+        # Reject unverified/mock credentials until real Google ID token verification is configured.
+        _ = credential
+        raise OAuthDisabledError("Google Sign-In is not enabled on this server.")
 
 
     def refresh(self, refresh_token: str) -> TokenResponse:
@@ -127,27 +113,32 @@ class AuthService:
         if not verify_password(current_password, user.password_hash):
             raise AuthenticationError("Current password is incorrect")
         self._users.update(user, password_hash=hash_password(new_password))
+        self._users.revoke_all_user_refresh_tokens(user.id, datetime.now(timezone.utc))
         self._session.commit()
 
-    def forgot_password(self, email: str) -> str:
+    def forgot_password(self, email: str) -> None:
         user = self._users.get_by_email(email)
         if user is None or not user.is_active:
-            # Return a valid response message for security (prevent user enumeration)
-            return "If an account exists for this email, password reset instructions have been generated."
-        reset_token = create_access_token(subject=str(user.id), role=user.role, expires_delta=timedelta(minutes=15))
-        return reset_token
-
+            return
+        # Token is intentionally never returned in the HTTP response.
+        # Wire an email/SMTP provider here when password-reset emails are enabled.
+        _ = create_password_reset_token(subject=str(user.id), role=user.role, expires_minutes=15)
 
     def reset_password(self, token: str, new_password: str) -> None:
         try:
             payload = decode_access_token(token)
+            if payload.get("token_type") != "password_reset":
+                raise AuthenticationError("Reset token is invalid or expired")
             user_id = UUID(payload["sub"])
             user = self._users.get_by_id(user_id)
+        except AuthenticationError:
+            raise
         except Exception as exc:
             raise AuthenticationError("Reset token is invalid or expired") from exc
         if user is None or not user.is_active:
             raise AuthenticationError("User account is inactive or not found")
         self._users.update(user, password_hash=hash_password(new_password))
+        self._users.revoke_all_user_refresh_tokens(user.id, datetime.now(timezone.utc))
         self._session.commit()
 
     @staticmethod

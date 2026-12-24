@@ -1,14 +1,11 @@
 """Unit test suite for Role-Based Access Control (RBAC)."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from app.database.models import User
 
 
-
-
-
-
-
-def test_rbac_admin_routes_protection(client):
+def test_rbac_admin_routes_protection(client, db_session):
     suffix = uuid4().hex[:6]
     consumer_email = f"consumer_{suffix}@example.com"
     admin_email = f"admin_{suffix}@example.com"
@@ -38,7 +35,7 @@ def test_rbac_admin_routes_protection(client):
     assert forbidden_resp.status_code == 403
     assert "permission" in forbidden_resp.json()["detail"].lower()
 
-    # 3. Register an Admin User
+    # 3. Public registration ignores role='admin'; promote server-side instead.
     admin_payload = {
         "name": "Admin User",
         "email": admin_email,
@@ -47,6 +44,11 @@ def test_rbac_admin_routes_protection(client):
     }
     admin_reg_resp = client.post("/api/v1/auth/register", json=admin_payload)
     assert admin_reg_resp.status_code == 201
+    assert admin_reg_resp.json()["role"] == "consumer"
+
+    admin_user = db_session.get(User, UUID(admin_reg_resp.json()["id"]))
+    admin_user.role = "admin"
+    db_session.commit()
 
     # Login as Admin
     admin_login_resp = client.post(

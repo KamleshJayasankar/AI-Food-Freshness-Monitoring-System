@@ -16,7 +16,7 @@ os.environ["POSTGRES_PORT"] = "5432"
 os.environ["POSTGRES_USER"] = "test"
 os.environ["POSTGRES_PASSWORD"] = "test"
 os.environ["POSTGRES_DB"] = "test_db"
-os.environ["MONGODB_URI"] = "mongodb://localhost:27017"
+os.environ["ENVIRONMENT"] = "test"
 
 from app.database.models import Base
 from app.database.postgres import get_db

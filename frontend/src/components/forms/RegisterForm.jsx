@@ -3,7 +3,6 @@ import { User, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import GoogleSignInButton from "./GoogleSignInButton";
 
 function getPasswordStrength(password) {
   if (!password) return { label: "", score: 0, color: "bg-slate-200" };
@@ -28,7 +27,7 @@ function RegisterForm() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { register, login, googleLogin } = useAuth();
+  const { register, login } = useAuth();
   const navigate = useNavigate();
   const strength = getPasswordStrength(password);
 
@@ -43,27 +42,12 @@ function RegisterForm() {
 
     setIsSubmitting(true);
     try {
-      await register({ name, email, password, role: "consumer" });
+      await register({ name, email, password });
       await login({ email, password });
       navigate("/dashboard", { replace: true });
     } catch (requestError) {
       setError(
         requestError.response?.data?.detail || "Unable to create account. Email may already be registered."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleGoogleSuccess = async (googlePayload) => {
-    setError("");
-    setIsSubmitting(true);
-    try {
-      await googleLogin(googlePayload);
-      navigate("/dashboard", { replace: true });
-    } catch (requestError) {
-      setError(
-        requestError.response?.data?.detail || "Google Sign-In failed. Please try again."
       );
     } finally {
       setIsSubmitting(false);
@@ -202,20 +186,6 @@ function RegisterForm() {
             <ArrowRight size={16} />
           </button>
         </form>
-
-        <div className="relative my-5 flex items-center justify-center">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-200" />
-          </div>
-          <span className="relative bg-white px-4 text-xs font-bold uppercase tracking-widest text-slate-400">
-            OR
-          </span>
-        </div>
-
-        <GoogleSignInButton
-          onGoogleSuccess={handleGoogleSuccess}
-          disabled={isSubmitting}
-        />
 
         <p className="mt-6 text-center text-xs font-medium text-slate-500">
           Already have an account?{" "}

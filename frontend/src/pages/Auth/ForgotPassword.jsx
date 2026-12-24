@@ -7,7 +7,6 @@ import { forgotPassword } from "../../services/auth";
 function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [resetToken, setResetToken] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -15,14 +14,13 @@ function ForgotPassword() {
     e.preventDefault();
     setError("");
     setMessage("");
-    setResetToken("");
     setIsSubmitting(true);
     try {
       const res = await forgotPassword(email);
-      setMessage(res.message || "Password reset token generated.");
-      if (res.reset_token) {
-        setResetToken(res.reset_token);
-      }
+      setMessage(
+        res.message ||
+          "If an account exists for this email, password reset instructions have been sent."
+      );
     } catch (err) {
       setError(
         err.response?.data?.detail || "Unable to process request. Please try again."
@@ -74,25 +72,11 @@ function ForgotPassword() {
               </div>
 
               {message && (
-                <div className="space-y-3 rounded-2xl bg-green-50 p-4 text-xs font-semibold text-green-800 border border-green-200">
+                <div className="space-y-2 rounded-2xl bg-green-50 p-4 text-xs font-semibold text-green-800 border border-green-200">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 size={16} className="text-green-600 shrink-0" />
                     <span>{message}</span>
                   </div>
-                  {resetToken && (
-                    <div className="pt-2 border-t border-green-200/60">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-green-700">Direct Reset Token:</p>
-                      <code className="mt-1 block rounded bg-white p-2 text-[11px] font-mono text-slate-800 break-all select-all border border-green-200">
-                        {resetToken}
-                      </code>
-                      <Link
-                        to={`/reset-password?token=${encodeURIComponent(resetToken)}`}
-                        className="mt-2 inline-block text-xs font-bold text-blue-600 hover:underline"
-                      >
-                        Proceed to Reset Password →
-                      </Link>
-                    </div>
-                  )}
                 </div>
               )}
 

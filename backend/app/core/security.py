@@ -67,6 +67,19 @@ def create_refresh_token(*, subject: str, role: str, token_id: str) -> str:
     return jwt.encode(payload, _get_jwt_secret_key(), algorithm=_get_jwt_algorithm())
 
 
+def create_password_reset_token(*, subject: str, role: str, expires_minutes: int = 15) -> str:
+    """Create a short-lived token scoped strictly to password resets."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": subject,
+        "role": role,
+        "token_type": "password_reset",
+        "iat": now,
+        "exp": now + timedelta(minutes=expires_minutes),
+    }
+    return jwt.encode(payload, _get_jwt_secret_key(), algorithm=_get_jwt_algorithm())
+
+
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate an access token.
 

@@ -22,10 +22,13 @@ def create_db_engine():
             pool_size=10,
             max_overflow=20,
         )
-        with eng.connect() as conn:
+        with eng.connect():
             pass
         return eng
     except Exception as exc:
+        if settings.ENVIRONMENT == "production":
+            logger.critical("PostgreSQL connection failed in production: %s", exc)
+            raise
         logger.warning(
             "PostgreSQL connection failed (%s). Falling back to SQLite local database.",
             exc,

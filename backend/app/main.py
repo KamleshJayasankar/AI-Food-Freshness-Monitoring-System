@@ -19,7 +19,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.database.postgres import engine
+from app.database.postgres import engine, get_db
 from app.services.inference import InferenceError
 from app.services.model_loader import ModelLoadError, get_model
 from app.services.preprocessing import ImageValidationError
@@ -48,6 +48,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
     logger.info("AI Food Freshness Monitoring API started")
     yield
+    engine.dispose()
     logger.info("AI Food Freshness Monitoring API stopped")
 
 
@@ -130,9 +131,6 @@ async def root() -> dict[str, str]:
 async def health() -> dict[str, str]:
     """Return the process health status after successful lifespan startup."""
     return {"status": "Healthy"}
-
-
-from app.database.postgres import get_db, engine
 
 
 @app.get("/ready", tags=["System"], response_model=None)

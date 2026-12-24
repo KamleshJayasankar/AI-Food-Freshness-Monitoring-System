@@ -101,11 +101,21 @@ class InventoryService:
     async def attach_image_and_predict(self, user: User, item_id: UUID, image: UploadFile, analyze: bool) -> InventoryItem:
         item = self.get(user, item_id)
         result = await predict_image(image) if analyze else None
+        if not analyze:
+            from app.services.preprocessing import preprocess_upload
+            await preprocess_upload(image)
         await image.seek(0)
-        suffix = Path(image.filename or "image").suffix.lower() or ".jpg"
+        raw_suffix = Path(image.filename or "image").suffix.lower()
+        suffix = raw_suffix if raw_suffix in {".jpg", ".jpeg", ".png", ".webp"} else ".jpg"
         upload_dir = Path(settings.UPLOAD_FOLDER); upload_dir.mkdir(parents=True, exist_ok=True)
         destination = upload_dir / f"{uuid4()}{suffix}"
-        destination.write_bytes(await image.read())
+        payload = await image.read(settings.MAX_UPLOAD_SIZE_BYTES + 1)
+        if len(payload) > settings.MAX_UPLOAD_SIZE_BYTES:
+            from app.services.preprocessing import ImageValidationError
+            raise ImageValidationError(
+                f"Image exceeds the {settings.MAX_UPLOAD_SIZE_BYTES} byte upload limit"
+            )
+        destination.write_bytes(payload)
         item.image_path = str(destination)
         if result:
             item.prediction, item.confidence = result.predicted_class, result.confidence

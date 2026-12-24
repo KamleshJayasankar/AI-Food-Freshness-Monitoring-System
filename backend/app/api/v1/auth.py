@@ -21,7 +21,7 @@ from app.schemas.auth import (
     UserResponse,
 )
 
-from app.services.auth import AuthService, AuthenticationError, EmailAlreadyRegisteredError
+from app.services.auth import AuthService, AuthenticationError, EmailAlreadyRegisteredError, OAuthDisabledError
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -50,7 +50,9 @@ def login(payload: LoginRequest, service: Annotated[AuthService, Depends(get_aut
 @router.post("/google", response_model=TokenResponse)
 def google_login(payload: GoogleLoginRequest, service: Annotated[AuthService, Depends(get_auth_service)]) -> TokenResponse:
     try:
-        return service.google_authenticate(**payload.model_dump())
+        return service.google_authenticate(credential=payload.credential)
+    except OAuthDisabledError as exc:
+        raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=str(exc)) from exc
     except AuthenticationError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
@@ -105,8 +107,10 @@ def forgot_password(
     payload: ForgotPasswordRequest,
     service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> dict[str, str]:
-    token_or_msg = service.forgot_password(payload.email)
-    return {"message": "Password reset token generated", "reset_token": token_or_msg}
+    service.forgot_password(payload.email)
+    return {
+        "message": "If an account exists for this email, password reset instructions have been sent."
+    }
 
 
 @router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)

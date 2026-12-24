@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import GoogleSignInButton from "./GoogleSignInButton";
 
 function LoginForm() {
   const [email, setEmail] = useState("");
@@ -12,7 +11,7 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { login, googleLogin } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (event) => {
@@ -25,21 +24,6 @@ function LoginForm() {
     } catch (requestError) {
       setError(
         requestError.response?.data?.detail || "Unable to sign in. Please check your credentials."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleGoogleSuccess = async (googlePayload) => {
-    setError("");
-    setIsSubmitting(true);
-    try {
-      await googleLogin(googlePayload);
-      navigate("/dashboard", { replace: true });
-    } catch (requestError) {
-      setError(
-        requestError.response?.data?.detail || "Google Sign-In failed. Please try again."
       );
     } finally {
       setIsSubmitting(false);
@@ -143,22 +127,6 @@ function LoginForm() {
             <ArrowRight size={16} />
           </button>
         </form>
-
-        {/* Divider OR */}
-        <div className="relative my-6 flex items-center justify-center">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-200" />
-          </div>
-          <span className="relative bg-white px-4 text-xs font-bold uppercase tracking-widest text-slate-400">
-            OR
-          </span>
-        </div>
-
-        {/* Google OAuth Button */}
-        <GoogleSignInButton
-          onGoogleSuccess={handleGoogleSuccess}
-          disabled={isSubmitting}
-        />
 
         {/* Register Link */}
         <p className="mt-8 text-center text-xs font-medium text-slate-500">

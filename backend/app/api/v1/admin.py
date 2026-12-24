@@ -57,15 +57,26 @@ def get_stats(
 
 
 @router.get("/system-status")
-def get_system_status() -> dict[str, Any]:
+def get_system_status(db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
     """Retrieve real-time health and infrastructure diagnostics (Requires ADMIN role)."""
+    from sqlalchemy import text
+    from app.services import model_loader
+
+    try:
+        db.execute(text("SELECT 1"))
+        db_status = "online"
+    except Exception:
+        db_status = "offline"
+
+    model_status = "online" if model_loader._model is not None else "not_loaded"
+    overall = "healthy" if db_status == "online" and model_status == "online" else "degraded"
     return {
-        "status": "healthy",
+        "status": overall,
         "services": {
-            "database": "online",
-            "ai_inference_engine": "online",
+            "database": db_status,
+            "ai_inference_engine": model_status,
             "auth_service": "online",
-            "file_storage": "online",
+            "file_storage": "ephemeral_local",
         },
         "system_load": "normal",
     }
