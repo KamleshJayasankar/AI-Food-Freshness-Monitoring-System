@@ -37,7 +37,14 @@ class ReportService:
     def _xlsx(self, rows: list[tuple], user: User) -> bytes:
         workbook = Workbook(); sheet = workbook.active; sheet.title = "Prediction History"; sheet.append(self._headers())
         for cell in sheet[1]: cell.font = Font(bold=True)
-        for prediction, confidence, status, created_at in rows: sheet.append([prediction, confidence, status, created_at, user.email])
+        for prediction, confidence, status, created_at in rows:
+            # Excel/openpyxl rejects timezone-aware datetimes (returned by PostgreSQL TIMESTAMPTZ).
+            excel_ts = (
+                created_at.astimezone(timezone.utc).replace(tzinfo=None)
+                if created_at.tzinfo is not None
+                else created_at
+            )
+            sheet.append([prediction, confidence, status, excel_ts, user.email])
         sheet.column_dimensions["A"].width = 24; sheet.column_dimensions["B"].width = 14; sheet.column_dimensions["C"].width = 14; sheet.column_dimensions["D"].width = 28; sheet.column_dimensions["E"].width = 32
         for cell in sheet["B"][1:]: cell.number_format = "0.00%"
         output = BytesIO(); workbook.save(output); return output.getvalue()
